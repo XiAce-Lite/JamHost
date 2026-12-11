@@ -178,7 +178,7 @@ textarea { min-height: 120px; resize: vertical; }
 .tabs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
   position: sticky;
   top: 0;
   background: var(--bg);
@@ -188,10 +188,13 @@ textarea { min-height: 120px; resize: vertical; }
 .tab {
   position: relative;
   min-height: 48px;
+  padding: 0 4px;
   border-radius: 14px;
   border: 2px solid var(--line);
   background: white;
+  font-size: clamp(0.75rem, 3.2vw, 0.92rem);
   font-weight: 800;
+  white-space: nowrap;
 }
 .corner-badge {
   position: absolute;
