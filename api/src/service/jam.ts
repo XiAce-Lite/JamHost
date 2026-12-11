@@ -483,9 +483,10 @@ export class JamService {
     return this.store.transaction(async () => {
       await this.ensureUser(auth);
       const { membership } = await this.requireMember(eventId, auth.id);
-      this.requireManager(membership);
+      const manager = isManagerRole(membership.role);
       const invites = await this.store.listInvitesByEvent(eventId);
       return invites
+        .filter((invite) => manager || (this.inviteActive(invite) && !invite.emailRestriction))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((invite) => this.toInviteView(invite));
     });

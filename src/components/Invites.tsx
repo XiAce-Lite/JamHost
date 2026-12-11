@@ -30,11 +30,13 @@ export function InvitePanel({
   eventId,
   invites,
   isPast,
+  canManage,
   onChange,
 }: {
   eventId: string;
   invites: Invite[];
   isPast: boolean;
+  canManage: boolean;
   onChange: () => Promise<void>;
 }) {
   const [error, setError] = useState("");
@@ -143,7 +145,7 @@ export function InvitePanel({
             {active.maxUses ? ` ・ 上限 ${active.maxUses} 回` : ""}
             {active.emailRestriction ? ` ・ ${active.emailRestriction} 専用` : ""}
           </p>
-          {!isPast ? (
+          {canManage && !isPast ? (
             <button type="button" className="btn btn-danger" onClick={() => setRevokeToken(active.token)}>
               このリンクを無効にする
             </button>
@@ -152,7 +154,7 @@ export function InvitePanel({
       ) : (
         <p className="muted">有効な招待リンクはまだありません。</p>
       )}
-      {!isPast ? (
+      {canManage && !isPast ? (
         <>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setAdvanced((value) => !value)}>
             {advanced ? "詳しい設定を閉じる" : "詳しい設定（期限・回数・メール限定）"}
@@ -195,7 +197,7 @@ export function InvitePanel({
                       <button type="button" className="btn btn-secondary" onClick={() => void copy(href, invite.token)}>
                         {copied === invite.token ? "コピーしました" : "リンクをコピー"}
                       </button>
-                      {!isPast ? (
+                      {canManage && !isPast ? (
                         <button type="button" className="btn btn-danger" onClick={() => setRevokeToken(invite.token)}>
                           無効にする
                         </button>
@@ -207,7 +209,7 @@ export function InvitePanel({
             })}
         </>
       ) : null}
-      {revokeToken ? (
+      {canManage && revokeToken ? (
         <Sheet title="招待リンクを無効にしますか？" onClose={() => setRevokeToken("")}>
           <p>無効にすると、そのリンクからは参加できなくなります。すでに参加している人はそのままです。</p>
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void revoke()}>

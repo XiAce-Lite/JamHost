@@ -40,12 +40,11 @@ export function EventPage() {
 
   const load = useCallback(async () => {
     const nextEvent = await api<EventDetail>(`/api/events/${id}`);
-    const [nextSongs, nextPeople] = await Promise.all([
+    const [nextSongs, nextPeople, nextInvites] = await Promise.all([
       api<Song[]>(`/api/events/${id}/songs`),
       api<Participant[]>(`/api/events/${id}/participants`),
+      api<Invite[]>(`/api/events/${id}/invites`),
     ]);
-    const manager = nextEvent.myRole === "organizer" || nextEvent.myRole === "co-organizer";
-    const nextInvites = manager ? await api<Invite[]>(`/api/events/${id}/invites`) : [];
     setEvent(nextEvent);
     setSongs(nextSongs);
     setPeople(nextPeople);
@@ -141,8 +140,8 @@ export function EventPage() {
     { id: "songs", label: "希望曲" },
     { id: "confirmed", label: "成立曲" },
     { id: "board", label: "掲示板" },
+    { id: "invite", label: "招待" },
   ];
-  if (manager) tabs.push({ id: "invite", label: "招待" });
 
   return (
     <main>
@@ -217,8 +216,8 @@ export function EventPage() {
         />
       ) : null}
 
-      {visibleTab === "invite" && manager ? (
-        <InvitePanel eventId={event.id} invites={invites} isPast={event.isPast} onChange={reload} />
+      {visibleTab === "invite" ? (
+        <InvitePanel eventId={event.id} invites={invites} isPast={event.isPast} canManage={manager} onChange={reload} />
       ) : null}
 
       {visibleTab === "guide" ? (
