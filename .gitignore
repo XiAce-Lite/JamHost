@@ -1,0 +1,14 @@
+node_modules/
+dist/
+api/dist/
+api/.data/
+api/.azurite/
+api/local.settings.json
+.azurite/
+*.log
+.swa
+.DS_Store
+*.tmp
+.env
+.env.*
+!.env.example

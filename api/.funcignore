@@ -1,0 +1,8 @@
+*.ts
+src/
+*.test.ts
+tsconfig.json
+local.settings.json
+local.settings.json.example
+.data/
+.azurite/

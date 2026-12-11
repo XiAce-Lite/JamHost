@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jam Host</title>
+    <!--
+      GitHub Pages（https://<your-github-username>.github.io/JamHost/）から Azure Static Web Apps へ転送します。
+      発行された URL が決まったら、このファイルと docs/404.html の次のプレースホルダを同じ値に置き換えてください。
+      https://<your-swa-app>.azurestaticapps.net
+      秘密の値は書かないでください。
+    -->
+    <meta http-equiv="refresh" content="0; url=https://<your-swa-app>.azurestaticapps.net/" />
+    <style>
+      :root {
+        color: #0f172a;
+        background: #f5f7fa;
+        font-family: "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+      }
+      body { margin: 0; }
+      main {
+        max-width: 28rem;
+        margin: 18vh auto;
+        padding: 28px 24px;
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+      h1 { margin: 0 0 8px; font-size: 1.7rem; }
+      p { line-height: 1.55; }
+      a { color: #1e3a8a; font-weight: 800; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Jam Host</h1>
+      <p>公開用の短い URL から、Azure Static Web Apps の Jam Host へ移動します。</p>
+      <p><a id="go" href="https://<your-swa-app>.azurestaticapps.net/">移動しない場合はこちら</a></p>
+    </main>
+    <script>
+      (function () {
+        var base = "https://<your-swa-app>.azurestaticapps.net";
+        var prefix = "/JamHost";
+        var path = location.pathname || "/";
+        var folded = path.toLowerCase();
+        var foldedPrefix = prefix.toLowerCase();
+        if (folded === foldedPrefix || folded.indexOf(foldedPrefix + "/") === 0) {
+          path = path.slice(prefix.length) || "/";
+        }
+        if (path.charAt(0) !== "/") path = "/" + path;
+        if (path === "/index.html" || path === "/404.html") path = "/";
+        var dest = base.replace(/\/$/, "") + path + (location.search || "") + (location.hash || "");
+        var link = document.getElementById("go");
+        if (link) link.setAttribute("href", dest);
+        location.replace(dest);
+      })();
+    </script>
+  </body>
+</html>
