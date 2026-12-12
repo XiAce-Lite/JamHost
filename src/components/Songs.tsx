@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { ErrorText, Sheet } from "./ui";
-import { PART_OPTIONS, STANDARD_PARTS, STATUS_LABEL, partKey } from "../format";
+import { PART_OPTIONS, STANDARD_PARTS, STATUS_LABEL, formatJapaneseDate, isJoinUnlocked, partKey } from "../format";
 import type { PartId, Song, SongStatus } from "../types";
 
 interface DraftPart {
@@ -44,6 +44,7 @@ export function SongBoard({
   onConsult,
   list = "requests",
   estimatedSongMinutes = 10,
+  joinUnlockDate = null,
 }: {
   eventId: string;
   songs: Song[];
@@ -55,6 +56,7 @@ export function SongBoard({
   onConsult?: (draft: { title: string; body: string }) => void;
   list?: "requests" | "confirmed";
   estimatedSongMinutes?: number;
+  joinUnlockDate?: string | null;
 }) {
   const [sheet, setSheet] = useState<
     null | { mode: "create" } | { mode: "edit"; song: Song } | { mode: "join"; song: Song; focus?: string }
@@ -68,6 +70,7 @@ export function SongBoard({
   const [drop, setDrop] = useState<{ id: string; place: "before" | "after" } | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => setMinutes(String(estimatedSongMinutes)), [estimatedSongMinutes]);
+  const joinOpen = isJoinUnlocked(joinUnlockDate);
   const canReorder = list === "confirmed" && isManager && !isPast;
   const shown = songs
     .filter((song) => (list === "confirmed" ? song.status === "confirmed" : song.status !== "confirmed"))
@@ -92,6 +95,9 @@ export function SongBoard({
         </button>
       ) : null}
       {isPast ? <p className="banner">終了したセッションです。曲の追加や便乗はできません。</p> : null}
+      {!isPast && !joinOpen && joinUnlockDate ? (
+        <p className="banner">便乗は {formatJapaneseDate(joinUnlockDate)} からできます。それまでは希望曲の登録のみです。</p>
+      ) : null}
       {list === "confirmed" && isManager && !isPast ? (
         <div className="minutes-bar">
           <label htmlFor={`estimated-song-minutes-${eventId}`}>1曲あたりの想定時間（分）</label>
@@ -142,7 +148,7 @@ export function SongBoard({
               {STANDARD_PARTS.map((option) => {
                 const claim = song.parts.find((part) => part.part === option.id);
                 const mine = claim?.userId === myId;
-                const canJoin = !isPast && song.status !== "declined" && !claim;
+                const canJoin = !isPast && joinOpen && song.status !== "declined" && !claim;
                 const canAsk = !isPast && song.status !== "declined" && Boolean(claim) && !mine && Boolean(claim?.transferable);
                 const locked = Boolean(claim) && !mine && !claim?.transferable;
                 const who = claim ? claim.displayName : "空";
@@ -151,8 +157,20 @@ export function SongBoard({
                     key={option.id}
                     type="button"
                     className={`chip ${mine ? "mine" : canAsk ? "transfer" : claim ? "locked" : "empty"}`}
-                    disabled={locked || isPast || song.status === "declined"}
-                    title={mine ? "クリックで外す" : canAsk ? "掲示板で譲渡を相談" : canJoin ? "このパートに便乗" : "埋まっています"}
+                    disabled={locked || isPast || song.status === "declined" || (!claim && !joinOpen)}
+                    title={
+                      mine
+                        ? "クリックで外す"
+                        : canAsk
+                          ? "掲示板で譲渡を相談"
+                          : !joinOpen && !claim
+                            ? joinUnlockDate
+                              ? `便乗は ${joinUnlockDate} から`
+                              : "まだ便乗できません"
+                            : canJoin
+                              ? "このパートに便乗"
+                              : "埋まっています"
+                    }
                     onClick={() => {
                       if (canJoin) setSheet({ mode: "join", song, focus: option.id });
                       else if (canAsk && claim) {
@@ -199,7 +217,7 @@ export function SongBoard({
                 })}
             </div>
             <div className="song-actions">
-            {!isPast && song.status !== "declined" ? (
+            {!isPast && joinOpen && song.status !== "declined" ? (
               <button type="button" className="btn btn-secondary btn-tiny" onClick={() => setSheet({ mode: "join", song })}>
                 便乗する
               </button>

@@ -9,7 +9,7 @@
     "watch": "tsc -p tsconfig.json --watch",
     "prestart": "npm run build",
     "start": "func start --port 7071",
-    "test": "tsx --test src/auth.test.ts src/service.test.ts"
+    "test": "tsx --test src/auth.test.ts src/auth/siteAdmin.test.ts src/service.test.ts"
   },
   "engines": {
     "node": ">=20"

@@ -177,6 +177,7 @@ export function EventPage() {
           onChange={reload}
           list="requests"
           estimatedSongMinutes={event.estimatedSongMinutes ?? 10}
+          joinUnlockDate={event.joinUnlockDate ?? null}
           onConsult={(draft) => {
             void (async () => {
               try {
@@ -202,6 +203,7 @@ export function EventPage() {
           onChange={reload}
           list="confirmed"
           estimatedSongMinutes={event.estimatedSongMinutes ?? 10}
+          joinUnlockDate={event.joinUnlockDate ?? null}
         />
       ) : null}
 
@@ -235,6 +237,11 @@ export function EventPage() {
                 <p className="hint">
                   開場 {event.openTime} / 開始 {event.startTime}
                 </p>
+                {event.joinUnlockDate ? (
+                  <p className="hint">便乗解禁: {formatJapaneseDate(event.joinUnlockDate)} から</p>
+                ) : (
+                  <p className="hint">便乗: いつでも可</p>
+                )}
               </div>
             </div>
             <div className="card info-row">

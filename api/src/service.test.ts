@@ -24,8 +24,8 @@ const member: AuthUser = { id: "mem-1", email: "member@example.com", name: "参�
 const other: AuthUser = { id: "mem-2", email: "other@example.com", name: "次郎", roles: ["authenticated"] };
 const stranger: AuthUser = { id: "str-1", email: "stranger@example.com", name: "他人", roles: ["authenticated"] };
 
-function service(store = new MemoryStore(), now = NOW): JamService {
-  return new JamService(store, () => now);
+function service(store = new MemoryStore(), now = NOW, siteAdmins: string[] = []): JamService {
+  return new JamService(store, () => now, siteAdmins);
 }
 
 const futureEvent = {
@@ -73,6 +73,78 @@ describe("authorization and jam flow", () => {
       app.createSong(stranger, created.id, { title: "夜に駆ける", artist: "", musicalKey: "", notes: "", referenceUrl: "", parts: [{ part: "Vo" }] }),
       404,
     );
+  });
+
+  it("lets a site admin see and manage every event without joining the roster", async () => {
+    const store = new MemoryStore();
+    const app = service(store, NOW, [stranger.id]);
+    const created = await app.createEvent(organizer, futureEvent);
+    const me = await app.getMe(stranger);
+    assert.equal(me.siteAdmin, true);
+    assert.equal(me.id, stranger.id);
+
+    const lists = await app.listEvents(stranger, false);
+    assert.equal(lists.organizing.length, 1);
+    assert.equal(lists.organizing[0]?.id, created.id);
+    assert.equal(lists.organizing[0]?.myRole, "organizer");
+    assert.equal(lists.participating.length, 0);
+
+    const view = await app.getEvent(stranger, created.id);
+    assert.equal(view.myRole, "organizer");
+    const people = await app.listParticipants(stranger, created.id);
+    assert.equal(
+      people.some((person) => person.userId === stranger.id),
+      false,
+    );
+    assert.equal(view.memberCount, 1);
+
+    const invite = await app.createInvite(stranger, created.id, {});
+    assert.ok(invite.token);
+    await app.updateEvent(stranger, created.id, { ...futureEvent, title: "管理者が直した" });
+    assert.equal((await app.getEvent(organizer, created.id)).title, "管理者が直した");
+    await app.deleteEvent(stranger, created.id);
+    await rejects(app.getEvent(organizer, created.id), 404);
+  });
+
+  it("blocks ride-along until the join unlock date (Japan calendar day, inclusive)", async () => {
+    const store = new MemoryStore();
+    const locked = service(store, NOW);
+    const created = await locked.createEvent(organizer, { ...futureEvent, joinUnlockDate: "2026-12-15" });
+    const invite = await locked.createInvite(organizer, created.id, {});
+    await locked.acceptInvite(member, invite.token);
+    const song = await locked.createSong(member, created.id, {
+      title: "夜に駆ける",
+      artist: "YOASOBI",
+      musicalKey: "C",
+      notes: "",
+      referenceUrl: "",
+      parts: [{ part: "Vo" }],
+    });
+    await rejects(
+      locked.joinSong(organizer, created.id, song.id, { parts: [{ part: "Ba" }] }),
+      409,
+      "join_locked",
+    );
+
+    const unlocked = service(store, new Date("2026-12-15T00:00:00+09:00"));
+    const joined = await unlocked.joinSong(organizer, created.id, song.id, { parts: [{ part: "Ba" }] });
+    assert.ok(joined.parts.some((part) => part.part === "Ba" && part.userId === organizer.id));
+
+    const open = service(new MemoryStore(), NOW);
+    const always = await open.createEvent(organizer, futureEvent);
+    assert.equal(always.joinUnlockDate ?? null, null);
+    const openInvite = await open.createInvite(organizer, always.id, {});
+    await open.acceptInvite(member, openInvite.token);
+    const openSong = await open.createSong(member, always.id, {
+      title: "群青",
+      artist: "",
+      musicalKey: "",
+      notes: "",
+      referenceUrl: "",
+      parts: [{ part: "Vo" }],
+    });
+    const ride = await open.joinSong(organizer, always.id, openSong.id, { parts: [{ part: "Ba" }] });
+    assert.ok(ride.parts.some((part) => part.part === "Ba"));
   });
 
   it("lets an invited user join, request a song, and ride along on an empty part", async () => {
@@ -433,6 +505,7 @@ describe("authorization and jam flow", () => {
   it("renames the user on existing parts", async () => {
     const app = service();
     const created = await app.createEvent(organizer, futureEvent);
+    const general = await app.createTopic(organizer, created.id, { title: "全体連絡", body: "よろしく" });
     const song = await app.createSong(organizer, created.id, {
       title: "テスト",
       artist: "",
@@ -447,6 +520,14 @@ describe("authorization and jam flow", () => {
     const songs = await app.listSongs(organizer, created.id);
     assert.equal(songs[0]?.parts[0]?.displayName, "太郎");
     assert.equal(songs[0]?.createdByName, "太郎");
+    const board = await app.listBoard(organizer, created.id);
+    const fixed = board.topics.find((topic) => topic.id === PART_TRANSFER_TOPIC_ID);
+    const regular = board.topics.find((topic) => topic.id === general.topic.id);
+    assert.equal(fixed?.createdByName, "");
+    assert.equal(regular?.createdByName, "太郎");
+    const thread = await app.listMessages(organizer, created.id, general.topic.id);
+    assert.equal(thread.topic.createdByName, "太郎");
+    assert.equal(thread.messages[0]?.displayName, "太郎");
   });
 
   it("persists through the file store and the HTTP handler", async () => {

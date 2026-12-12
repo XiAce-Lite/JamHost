@@ -117,6 +117,10 @@ export class TableStore implements Store {
     return this.readJson<EventRecord>(TABLES.events, "event", key(id));
   }
 
+  async listEvents(): Promise<EventRecord[]> {
+    return this.listJson<EventRecord>(TABLES.events, "event");
+  }
+
   async upsertEvent(event: EventRecord): Promise<void> {
     await this.writeJson(TABLES.events, "event", key(event.id), event);
   }

@@ -43,6 +43,7 @@ export function EventFormPage() {
   const [description, setDescription] = useState("");
   const [capacity, setCapacity] = useState("30");
   const [minutes, setMinutes] = useState("10");
+  const [joinUnlockDate, setJoinUnlockDate] = useState("");
   const [myRole, setMyRole] = useState<EventDetail["myRole"] | null>(null);
   const [isPast, setIsPast] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -69,6 +70,7 @@ export function EventFormPage() {
         setDescription(event.description);
         setCapacity(String(event.capacity));
         setMinutes(String(event.estimatedSongMinutes ?? 10));
+        setJoinUnlockDate(event.joinUnlockDate ?? "");
         setMyRole(event.myRole);
         setIsPast(event.isPast);
       })
@@ -126,6 +128,7 @@ export function EventFormPage() {
         description,
         capacity: capacityNumber,
         estimatedSongMinutes: Number(minutes),
+        joinUnlockDate: joinUnlockDate.trim() || null,
       };
       const saved = editing
         ? await api<EventDetail>(`/api/events/${id}`, { method: "PUT", body: JSON.stringify(body) })
@@ -242,6 +245,11 @@ export function EventFormPage() {
           1曲あたりの想定時間（分）
           <input inputMode="numeric" value={minutes} disabled={locked} onChange={(event) => setMinutes(event.target.value)} />
         </label>
+        <label>
+          便乗解禁日（任意）
+          <input type="date" value={joinUnlockDate} disabled={locked} onChange={(event) => setJoinUnlockDate(event.target.value)} />
+        </label>
+        <p className="hint">空欄ならいつでも便乗できます。日付を入れると、その日（日本時間の 0:00）以降に空パートへの便乗ができます。希望曲の列挙だけ先に進める運用向けです。</p>
       </section>
 
       <section className="form-section">

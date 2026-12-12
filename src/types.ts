@@ -14,6 +14,7 @@ export interface Profile {
   email: string;
   displayName: string;
   updatedAt: string;
+  siteAdmin?: boolean;
 }
 
 export interface EventSummary {
@@ -48,6 +49,8 @@ export interface EventDetail {
   organizerId: string;
   capacity: number;
   estimatedSongMinutes?: number;
+  /** 便乗解禁日（YYYY-MM-DD）。未設定なら常時便乗可。 */
+  joinUnlockDate?: string | null;
   status: "active" | "deleted";
   createdAt: string;
   updatedAt: string;
@@ -107,6 +110,7 @@ export interface InvitePreview {
     otherFees: string;
     description: string;
     capacity: number;
+    joinUnlockDate?: string | null;
   };
 }
 

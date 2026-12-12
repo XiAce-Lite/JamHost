@@ -42,6 +42,15 @@ export function ProfilePage() {
         <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
       </label>
       <p className="hint">ログイン: {profile?.email || "メールアドレスなし"}</p>
+      {profile?.id ? (
+        <p className="hint">
+          ユーザー ID: <code>{profile.id}</code>
+          {profile.siteAdmin ? "（サイト管理者）" : ""}
+        </p>
+      ) : null}
+      <p className="hint">
+        サイト管理者にするときは、このユーザー ID を Azure の <code>SITE_ADMIN_USER_IDS</code> に設定します。
+      </p>
       <ErrorText>{error}</ErrorText>
       {message ? <p className="ok">{message}</p> : null}
       <button type="button" className="btn btn-primary" disabled={saving || !name.trim()} onClick={() => void save()}>

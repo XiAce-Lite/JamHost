@@ -207,7 +207,7 @@ export function Board({
               <strong>{topic.title}</strong>
               {topic.pinned ? <small>固定</small> : null}
               {topic.unreadMentions > 0 ? <span className="tab-badge">{topic.unreadMentions}</span> : null}
-              <small>{topic.createdByName}</small>
+              {!topic.pinned && topic.createdByName ? <small>{topic.createdByName}</small> : null}
             </button>
             {topic.canDelete ? (
               <button type="button" className="text-btn danger" onClick={() => void removeTopic(topic)}>

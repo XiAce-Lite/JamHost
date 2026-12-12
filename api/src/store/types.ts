@@ -8,6 +8,7 @@ export interface Store {
   upsertUser(user: UserProfile): Promise<void>;
 
   getEvent(id: string): Promise<EventRecord | null>;
+  listEvents(): Promise<EventRecord[]>;
   upsertEvent(event: EventRecord): Promise<void>;
 
   getMembership(eventId: string, userId: string): Promise<Membership | null>;

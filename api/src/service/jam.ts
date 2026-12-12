@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "crypto";
+import { isSiteAdminUserId, parseSiteAdminUserIds } from "../auth/siteAdmin";
 import type { AuthUser } from "../domain/types";
 import {
   HttpError,
@@ -18,6 +19,7 @@ import {
   emailsEqual,
   eventEndMs,
   parseClockTime,
+  isJoinUnlocked,
   isManagerRole,
   normalizeTitle,
   parseDisplayName,
@@ -30,6 +32,10 @@ import {
   partLabel,
 } from "../domain/text";
 import type { Store } from "../store/types";
+
+export interface MeView extends UserProfile {
+  siteAdmin: boolean;
+}
 
 export interface EventView extends EventRecord {
   myRole: Role;
@@ -89,12 +95,31 @@ function sortSongs(songs: Song[]): Song[] {
 }
 
 export class JamService {
+  private readonly siteAdminUserIds: ReadonlySet<string>;
+
   constructor(
     private readonly store: Store,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+    siteAdminUserIds?: Iterable<string> | string,
+  ) {
+    if (typeof siteAdminUserIds === "string") {
+      this.siteAdminUserIds = parseSiteAdminUserIds(siteAdminUserIds);
+    } else if (siteAdminUserIds) {
+      this.siteAdminUserIds = new Set([...siteAdminUserIds].map((id) => id.trim()).filter(Boolean));
+    } else {
+      this.siteAdminUserIds = parseSiteAdminUserIds(process.env.SITE_ADMIN_USER_IDS);
+    }
+  }
 
   private clock = 0;
+
+  private isSiteAdmin(userId: string): boolean {
+    return isSiteAdminUserId(userId, this.siteAdminUserIds);
+  }
+
+  private toMe(user: UserProfile): MeView {
+    return { ...user, siteAdmin: this.isSiteAdmin(user.id) };
+  }
 
   private iso(): string {
     this.clock += 1;
@@ -139,12 +164,33 @@ export class JamService {
   private async requireMember(eventId: string, userId: string): Promise<{ event: EventRecord; membership: Membership }> {
     const event = await this.requireActiveEvent(eventId);
     const membership = await this.store.getMembership(eventId, userId);
-    if (!membership) throw new HttpError(404, "セッションが見つかりません", "not_found");
-    return { event, membership };
+    if (membership) {
+      if (this.isSiteAdmin(userId) && membership.role !== "organizer") {
+        return { event, membership: { ...membership, role: "organizer" } };
+      }
+      return { event, membership };
+    }
+    if (!this.isSiteAdmin(userId)) throw new HttpError(404, "セッションが見つかりません", "not_found");
+    const user = await this.store.getUser(userId);
+    return {
+      event,
+      membership: {
+        eventId,
+        userId,
+        role: "organizer",
+        email: user?.email ?? "",
+        displayName: user?.displayName ?? "サイト管理者",
+        joinedAt: event.createdAt,
+      },
+    };
   }
 
   private requireManager(membership: Membership): void {
     if (!isManagerRole(membership.role)) throw new HttpError(403, "この操作は管理者だけができます", "forbidden");
+  }
+
+  private requireOrganizer(membership: Membership): void {
+    if (membership.role !== "organizer") throw new HttpError(403, "この操作は主催者だけができます", "forbidden");
   }
 
   private async memberCount(eventId: string): Promise<number> {
@@ -235,11 +281,11 @@ export class JamService {
     }
   }
 
-  async getMe(auth: AuthUser): Promise<UserProfile> {
-    return this.store.transaction(() => this.ensureUser(auth));
+  async getMe(auth: AuthUser): Promise<MeView> {
+    return this.store.transaction(async () => this.toMe(await this.ensureUser(auth)));
   }
 
-  async updateDisplayName(auth: AuthUser, displayNameRaw: unknown): Promise<UserProfile> {
+  async updateDisplayName(auth: AuthUser, displayNameRaw: unknown): Promise<MeView> {
     return this.store.transaction(async () => {
       const displayName = parseDisplayName(displayNameRaw);
       const user = await this.ensureUser(auth);
@@ -269,16 +315,28 @@ export class JamService {
           }
         }
       }
-      return user;
+      return this.toMe(user);
     });
   }
 
   async listEvents(auth: AuthUser, includePast: boolean): Promise<{ organizing: EventSummary[]; participating: EventSummary[] }> {
     return this.store.transaction(async () => {
       await this.ensureUser(auth);
-      const memberships = await this.store.listMembershipsByUser(auth.id);
       const organizing: EventSummary[] = [];
       const participating: EventSummary[] = [];
+      const byDate = (a: EventSummary, b: EventSummary) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+
+      if (this.isSiteAdmin(auth.id)) {
+        for (const event of await this.store.listEvents()) {
+          if (event.status === "deleted") continue;
+          if (this.isPast(event) && !includePast) continue;
+          organizing.push(this.toSummary(await this.toView(event, "organizer")));
+        }
+        organizing.sort(byDate);
+        return { organizing, participating };
+      }
+
+      const memberships = await this.store.listMembershipsByUser(auth.id);
       for (const membership of memberships) {
         const event = await this.store.getEvent(membership.eventId);
         if (!event || event.status === "deleted") continue;
@@ -288,7 +346,6 @@ export class JamService {
         if (isManagerRole(membership.role)) organizing.push(summary);
         else participating.push(summary);
       }
-      const byDate = (a: EventSummary, b: EventSummary) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
       organizing.sort(byDate);
       participating.sort(byDate);
       return { organizing, participating };
@@ -354,7 +411,11 @@ export class JamService {
     return this.store.transaction(async () => {
       await this.ensureUser(auth);
       const { event, membership } = await this.requireMember(eventId, auth.id);
-      if (membership.role !== "organizer") throw new HttpError(403, "削除できるのは主催者だけです", "forbidden");
+      try {
+        this.requireOrganizer(membership);
+      } catch {
+        throw new HttpError(403, "削除できるのは主催者だけです", "forbidden");
+      }
       event.status = "deleted";
       event.updatedAt = this.iso();
       await this.store.upsertEvent(event);
@@ -384,7 +445,9 @@ export class JamService {
       await this.ensureUser(auth);
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.assertMutable(event);
-      if (membership.role !== "organizer") {
+      try {
+        this.requireOrganizer(membership);
+      } catch {
         throw new HttpError(403, "共同管理者の変更は主催者だけができます", "forbidden");
       }
       if (roleRaw !== "co-organizer" && roleRaw !== "participant") {
@@ -541,6 +604,7 @@ export class JamService {
           otherFees: event.otherFees,
           description: event.description,
           capacity: event.capacity,
+          joinUnlockDate: event.joinUnlockDate ?? null,
         },
       };
     });
@@ -709,6 +773,10 @@ export class JamService {
       const user = await this.ensureUser(auth);
       const { event } = await this.requireMember(eventId, auth.id);
       this.assertMutable(event);
+      if (!isJoinUnlocked(event, this.now())) {
+        const day = event.joinUnlockDate?.trim() || "";
+        throw new HttpError(409, day ? `便乗は ${day} からできます` : "まだ便乗できません", "join_locked");
+      }
       const song = await this.store.getSong(eventId, songId);
       if (!song) throw new HttpError(404, "曲が見つかりません", "not_found");
       if (song.status === "declined") throw new HttpError(409, "見送りになった曲には便乗できません", "declined");
@@ -905,8 +973,10 @@ export class JamService {
     const topics = await this.store.listTopics(eventId);
     const messages = await this.store.listMessages(eventId);
     const reads = await this.store.listReads(eventId, userId);
-    const membership = await this.store.getMembership(eventId, userId);
-    const manager = membership ? isManagerRole(membership.role) : false;
+    const members = await this.store.listMembershipsByEvent(eventId);
+    const memberNames = new Map(members.map((member) => [member.userId, member.displayName]));
+    const membership = members.find((member) => member.userId === userId) ?? null;
+    const manager = this.isSiteAdmin(userId) || (membership ? isManagerRole(membership.role) : false);
     const readAt = new Map(reads.map((read) => [read.topicId, read.lastReadAt]));
     const unreadTopicIds: string[] = [];
     let unreadCount = 0;
@@ -926,7 +996,8 @@ export class JamService {
           unreadCount += unreadMentions;
           unreadTopicIds.push(topic.id);
         }
-        return { ...topic, unreadMentions, pinned, canDelete };
+        const createdByName = pinned ? "" : (memberNames.get(topic.createdBy) ?? topic.createdByName);
+        return { ...topic, createdByName, unreadMentions, pinned, canDelete };
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
     return { topics: decorated, unreadCount, unreadTopicIds };
@@ -955,7 +1026,7 @@ export class JamService {
       eventId,
       title: PART_TRANSFER_TOPIC_TITLE,
       createdBy: user.id,
-      createdByName: user.displayName,
+      createdByName: "",
       createdAt: now,
       updatedAt: now,
     };
@@ -1043,10 +1114,21 @@ export class JamService {
       await this.requireMember(eventId, auth.id);
       const topic = await this.store.getTopic(eventId, topicId);
       if (!topic) throw new HttpError(404, "トピックが見つかりません", "not_found");
+      const members = await this.store.listMembershipsByEvent(eventId);
+      const memberNames = new Map(members.map((member) => [member.userId, member.displayName]));
+      const pinned = this.isFixedTopic(topic);
+      const resolvedTopic = {
+        ...topic,
+        createdByName: pinned ? "" : (memberNames.get(topic.createdBy) ?? topic.createdByName),
+      };
       const messages = (await this.store.listMessages(eventId))
         .filter((message) => message.topicId === topicId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      return { topic, messages };
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((message) => ({
+          ...message,
+          displayName: memberNames.get(message.userId) ?? message.displayName,
+        }));
+      return { topic: resolvedTopic, messages };
     });
   }
 

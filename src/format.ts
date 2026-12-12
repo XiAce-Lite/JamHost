@@ -39,6 +39,19 @@ export function orderLabel(value: RequiredOrder): string {
   return ORDER_OPTIONS.find((item) => item.value === value)?.label ?? value;
 }
 
+/** 便乗解禁日未設定なら true。設定時は日本時間のカレンダー日で当日を含む。 */
+export function isJoinUnlocked(joinUnlockDate: string | null | undefined, now = new Date()): boolean {
+  const day = typeof joinUnlockDate === "string" ? joinUnlockDate.trim() : "";
+  if (!day) return true;
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return today >= day;
+}
+
 export function costSummary(fee: number | null, drink: number | null, order: RequiredOrder): {
   headline: string;
   total: string;

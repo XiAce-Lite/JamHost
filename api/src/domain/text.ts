@@ -72,6 +72,13 @@ export function eventEndMs(event: { date: string; startTime: string; endTime: st
   return Date.parse(`${day}T${end}:00+09:00`);
 }
 
+/** 便乗解禁日未設定なら常に true。設定時は日本時間その日 0:00 以降（当日含む）。 */
+export function isJoinUnlocked(event: { joinUnlockDate?: string | null }, now: Date): boolean {
+  const day = typeof event.joinUnlockDate === "string" ? event.joinUnlockDate.trim() : "";
+  if (!day) return true;
+  return now.getTime() >= Date.parse(`${day}T00:00:00+09:00`);
+}
+
 function bad(message: string): never {
   throw new HttpError(400, message, "validation");
 }
@@ -184,11 +191,20 @@ export function parseEventInput(body: unknown, opts?: { allowPast?: boolean; now
     description: optionalText(raw.description, "説明", 4000),
     capacity,
     estimatedSongMinutes: parseEstimatedMinutes(raw.estimatedSongMinutes),
+    joinUnlockDate: parseJoinUnlockDate(raw.joinUnlockDate),
   };
   if (!opts?.allowPast && opts?.now && eventEndMs(input) <= opts.now.getTime()) {
     bad("終了時刻が過去になっています");
   }
   return input;
+}
+
+function parseJoinUnlockDate(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") bad("便乗解禁日の形式が正しくありません");
+  const day = value.trim();
+  if (!isIsoDate(day)) bad("便乗解禁日の形式が正しくありません");
+  return day;
 }
 
 function parseEstimatedMinutes(value: unknown): number | undefined {

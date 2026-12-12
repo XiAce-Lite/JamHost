@@ -49,6 +49,11 @@ export interface EventRecord {
   /** 管理者が固定トピックを削除したあとは、掲示板表示では作り直さない。 */
   transferTopicRemoved?: boolean;
   estimatedSongMinutes?: number;
+  /**
+   * 便乗解禁日（YYYY-MM-DD）。未設定・null なら常時便乗可。
+   * その日の 0:00（日本時間）以降に便乗できる（当日を含む）。
+   */
+  joinUnlockDate?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -120,6 +125,7 @@ export interface EventInput {
   description: string;
   capacity: number;
   estimatedSongMinutes?: number;
+  joinUnlockDate?: string | null;
 }
 
 export interface PartClaimInput {

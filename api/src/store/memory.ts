@@ -80,6 +80,10 @@ export class MemoryStore implements Store {
     return clone(this.events.find((event) => event.id === id) ?? null);
   }
 
+  async listEvents(): Promise<EventRecord[]> {
+    return clone(this.events);
+  }
+
   async upsertEvent(event: EventRecord): Promise<void> {
     const copy = clone(event);
     const index = this.events.findIndex((item) => item.id === copy.id);
