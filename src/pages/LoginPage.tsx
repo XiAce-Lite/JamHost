@@ -1,6 +1,6 @@
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { safeReturnPath } from "../format";
+import { isLocalDevHost, safeReturnPath } from "../format";
 
 const LOCAL_USERS = [
   { id: "organizer-1", email: "organizer@example.com", name: "主催太郎", label: "主催者として入る" },
@@ -34,7 +34,7 @@ export function LoginPage() {
   const auth = useAuth();
   const [params] = useSearchParams();
   const back = safeReturnPath(params.get("return"));
-  const local = typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  const local = isLocalDevHost();
   if (!auth.loading && auth.principal) return <Navigate to={back} replace />;
 
   const loginHref = `/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(back)}`;

@@ -5,7 +5,7 @@ import type { Store } from "./types";
 
 let singleton: Store | undefined;
 
-export function createStore(): Store {
+function createStore(): Store {
   const backend = (process.env.DATA_BACKEND || "file").toLowerCase();
   const inAzure = Boolean(process.env.WEBSITE_INSTANCE_ID);
   if (backend === "table") {

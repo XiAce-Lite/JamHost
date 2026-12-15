@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
-import { safeReturnPath } from "./format";
+import { isLocalDevHost, safeReturnPath } from "./format";
 import { EventFormPage } from "./pages/EventFormPage";
 import { EventPage } from "./pages/EventPage";
 import { HomePage } from "./pages/HomePage";
@@ -11,8 +11,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { profile } = useAuth();
-  const local =
-    typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  const local = isLocalDevHost();
   return (
     <div className="app">
       <header className="header">
@@ -47,7 +46,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!auth.loading && !auth.principal) {
       const back = safeReturnPath(`${location.pathname}${location.search}`);
-      const local = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+      const local = isLocalDevHost();
       const target = local
         ? `/login?return=${encodeURIComponent(back)}`
         : `/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(back)}`;

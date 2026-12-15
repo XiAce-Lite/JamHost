@@ -90,6 +90,14 @@ export function partKey(part: PartId, otherLabel?: string | null): string {
   return part;
 }
 
+export function partDisplayLabel(part: PartId, otherLabel?: string | null): string {
+  return part === "Other" ? (otherLabel?.trim() || "その他") : part;
+}
+
+export function isLocalDevHost(hostname = typeof window !== "undefined" ? window.location.hostname : ""): boolean {
+  return /^(localhost|127\.0\.0\.1)$/.test(hostname);
+}
+
 export function defaultEventDate(): string {
   const jst = new Date(Date.now() + 9 * 60 * 60 * 1000 + 7 * 24 * 60 * 60 * 1000);
   return jst.toISOString().slice(0, 10);

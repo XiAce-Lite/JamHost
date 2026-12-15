@@ -8,6 +8,7 @@ import {
   type PartId,
   type RequiredOrder,
   type SongStatus,
+  type SongUpdate,
 } from "./types";
 import { HttpError } from "./types";
 
@@ -282,26 +283,10 @@ export function parseSongInput(body: unknown): {
   };
 }
 
-export function parseSongUpdate(body: unknown): {
-  title?: string;
-  artist?: string;
-  musicalKey?: string;
-  notes?: string;
-  referenceUrl?: string;
-  chordSheetUrl?: string;
-  status?: SongStatus;
-} {
+export function parseSongUpdate(body: unknown): SongUpdate {
   if (!body || typeof body !== "object") bad("入力内容を確認してください");
   const raw = body as Record<string, unknown>;
-  const update: {
-    title?: string;
-    artist?: string;
-    musicalKey?: string;
-    notes?: string;
-    referenceUrl?: string;
-    chordSheetUrl?: string;
-    status?: SongStatus;
-  } = {};
+  const update: SongUpdate = {};
   if ("title" in raw) update.title = trimmed(raw.title, "曲名", 80, true);
   if ("artist" in raw) update.artist = optionalText(raw.artist, "アーティスト", 80);
   if ("musicalKey" in raw) update.musicalKey = optionalText(raw.musicalKey, "キー", 32);

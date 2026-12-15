@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Board } from "../components/Board";
 import { InvitePanel } from "../components/Invites";
-import { SongBoard } from "../components/Songs";
+import { SongBoard } from "../components/songs/index";
 import { ErrorText, Sheet, VenueMap } from "../components/ui";
 import { ROLE_LABEL, costSummary, formatJapaneseDate } from "../format";
 import type { EventDetail, Invite, Participant, Song } from "../types";
@@ -142,6 +142,17 @@ export function EventPage() {
     { id: "board", label: "掲示板" },
     { id: "invite", label: "招待" },
   ];
+  const songBoardCommon = {
+    eventId: event.id,
+    songs,
+    isPast: event.isPast,
+    isManager: manager,
+    myId: profile?.id ?? "",
+    people,
+    onChange: reload,
+    estimatedSongMinutes: event.estimatedSongMinutes ?? 10,
+    joinUnlockDate: event.joinUnlockDate ?? null,
+  };
 
   return (
     <main>
@@ -168,17 +179,9 @@ export function EventPage() {
 
       {visibleTab === "songs" ? (
         <SongBoard
-          eventId={event.id}
-          songs={songs}
-          isPast={event.isPast}
-          isManager={manager}
-          myId={profile?.id ?? ""}
-          people={people}
-          onChange={reload}
+          {...songBoardCommon}
           list="requests"
-          estimatedSongMinutes={event.estimatedSongMinutes ?? 10}
-          joinUnlockDate={event.joinUnlockDate ?? null}
-          onConsult={(draft) => {
+          onConsult={(draft: { title: string; body: string }) => {
             void (async () => {
               try {
                 await api(`/api/events/${event.id}/board/transfer-topic`, { method: "POST", body: "{}" });
@@ -193,18 +196,7 @@ export function EventPage() {
       ) : null}
 
       {visibleTab === "confirmed" ? (
-        <SongBoard
-          eventId={event.id}
-          songs={songs}
-          isPast={event.isPast}
-          isManager={manager}
-          myId={profile?.id ?? ""}
-          people={people}
-          onChange={reload}
-          list="confirmed"
-          estimatedSongMinutes={event.estimatedSongMinutes ?? 10}
-          joinUnlockDate={event.joinUnlockDate ?? null}
-        />
+        <SongBoard {...songBoardCommon} list="confirmed" />
       ) : null}
 
       {visibleTab === "board" ? (

@@ -30,65 +30,20 @@ import {
   parsePartClaims,
   parseSongInput,
   parseSongUpdate,
-  partKey,
   partLabel,
 } from "../domain/text";
 import type { Store } from "../store/types";
+import { asRecord, findPart, findPartIndex, parseIdList, reorderSongsByIds } from "./helpers";
+import type {
+  EventSummary,
+  EventView,
+  InvitePreview,
+  InviteView,
+  MeView,
+  ParticipantView,
+} from "./views";
 
-export interface MeView extends UserProfile {
-  siteAdmin: boolean;
-}
-
-export interface EventView extends EventRecord {
-  myRole: Role;
-  isPast: boolean;
-  memberCount: number;
-}
-
-export interface EventSummary {
-  id: string;
-  title: string;
-  date: string;
-  openTime: string;
-  startTime: string;
-  endTime: string;
-  venueName: string;
-  myRole: Role;
-  isPast: boolean;
-  memberCount: number;
-}
-
-export interface ParticipantView {
-  userId: string;
-  displayName: string;
-  role: Role;
-  joinedAt: string;
-  email?: string;
-}
-
-export interface InviteView {
-  token: string;
-  createdAt: string;
-  expiresAt: string | null;
-  maxUses: number | null;
-  useCount: number;
-  revokedAt: string | null;
-  emailRestriction: string | null;
-  active: boolean;
-}
-
-export interface InvitePreview {
-  token: string;
-  emailRestriction: string | null;
-  emailAllowed: boolean;
-  alreadyJoined: boolean;
-  full: boolean;
-  isPast: boolean;
-  expiresAt: string | null;
-  organizerName: string;
-  memberCount: number;
-  event: Omit<EventRecord, "organizerId" | "status" | "createdAt" | "updatedAt">;
-}
+export type { MeView, EventView, EventSummary, ParticipantView, InviteView, InvitePreview } from "./views";
 
 const ROLE_RANK: Record<Role, number> = { organizer: 0, "co-organizer": 1, participant: 2 };
 
@@ -241,8 +196,7 @@ export class JamService {
 
   private applyClaims(song: Song, user: UserProfile, claims: PartClaimInput[]): void {
     for (const claim of claims) {
-      const key = partKey(claim.part, claim.otherLabel ?? null);
-      const index = song.parts.findIndex((part) => partKey(part.part, part.otherLabel) === key);
+      const index = findPartIndex(song, claim.part, claim.otherLabel);
       const next: ClaimedPart = {
         part: claim.part,
         otherLabel: claim.part === "Other" ? (claim.otherLabel ?? "").trim() : null,
@@ -499,7 +453,7 @@ export class JamService {
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.requireManager(membership);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       let expiresAt: string | null = null;
       if (raw.expiresInDays !== undefined && raw.expiresInDays !== null && raw.expiresInDays !== "") {
         if (typeof raw.expiresInDays !== "number" || !Number.isInteger(raw.expiresInDays) || raw.expiresInDays < 1 || raw.expiresInDays > 60) {
@@ -747,24 +701,19 @@ export class JamService {
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.requireManager(membership);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-      if (!Array.isArray(raw.ids) || raw.ids.some((id) => typeof id !== "string")) {
-        throw new HttpError(400, "並び順の指定が正しくありません", "validation");
-      }
-      const ids = raw.ids as string[];
+      const raw = asRecord(body);
+      const ids = parseIdList(raw, "並び順の指定が正しくありません");
       const songs = await this.store.listSongs(eventId);
-      if (ids.length !== songs.length || new Set(ids).size !== ids.length) {
-        throw new HttpError(400, "すべての曲を一度に並べてください", "validation");
-      }
-      const byId = new Map(songs.map((song) => [song.id, song]));
-      const next: Song[] = [];
-      ids.forEach((id, index) => {
-        const song = byId.get(id);
-        if (!song) throw new HttpError(400, "並び順に不明な曲があります", "validation");
-        song.sortOrder = (index + 1) * 10;
-        song.updatedAt = this.iso();
-        next.push(song);
-      });
+      const next = reorderSongsByIds(
+        songs,
+        ids,
+        (song, index) => {
+          song.sortOrder = (index + 1) * 10;
+          song.updatedAt = this.iso();
+        },
+        "すべての曲を一度に並べてください",
+        "並び順に不明な曲があります",
+      );
       for (const song of next) await this.store.upsertSong(song);
       return sortSongs(next);
     });
@@ -782,7 +731,7 @@ export class JamService {
       const song = await this.store.getSong(eventId, songId);
       if (!song) throw new HttpError(404, "曲が見つかりません", "not_found");
       if (song.status === "declined") throw new HttpError(409, "見送りになった曲には便乗できません", "declined");
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const claims = parsePartClaims(raw.parts);
       if (claims.length === 0) throw new HttpError(400, "担当するパートを1つ以上選んでください", "validation");
       this.applyClaims(song, user, claims);
@@ -799,12 +748,11 @@ export class JamService {
       this.assertMutable(event);
       const song = await this.store.getSong(eventId, songId);
       if (!song) throw new HttpError(404, "曲が見つかりません", "not_found");
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const claims = parsePartClaims([{ part: raw.part, otherLabel: raw.otherLabel }]);
       if (claims.length !== 1) throw new HttpError(400, "外すパートを指定してください", "validation");
       const claim = claims[0];
-      const key = partKey(claim.part, claim.otherLabel ?? null);
-      const index = song.parts.findIndex((part) => partKey(part.part, part.otherLabel) === key);
+      const index = findPartIndex(song, claim.part, claim.otherLabel);
       if (index < 0) throw new HttpError(404, "そのパートは空いています", "not_found");
       const current = song.parts[index];
       if (current.userId !== auth.id && !isManagerRole(membership.role)) {
@@ -824,12 +772,11 @@ export class JamService {
       this.assertMutable(event);
       const song = await this.store.getSong(eventId, songId);
       if (!song) throw new HttpError(404, "曲が見つかりません", "not_found");
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const claims = parsePartClaims([{ part: raw.part, otherLabel: raw.otherLabel }]);
       const claim = claims[0];
       if (!claim) throw new HttpError(400, "パートを指定してください", "validation");
-      const key = partKey(claim.part, claim.otherLabel ?? null);
-      const current = song.parts.find((part) => partKey(part.part, part.otherLabel) === key);
+      const current = findPart(song, claim.part, claim.otherLabel);
       if (!current) throw new HttpError(404, "そのパートは空いています", "not_found");
       if (current.userId !== auth.id && !isManagerRole(membership.role)) {
         throw new HttpError(403, "譲渡の設定は担当者か管理者が変更できます", "forbidden");
@@ -848,7 +795,7 @@ export class JamService {
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.requireManager(membership);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const minutes = raw.estimatedSongMinutes;
       if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > 60) {
         throw new HttpError(400, "1曲あたりの想定時間は1〜60分です", "validation");
@@ -866,24 +813,22 @@ export class JamService {
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.requireManager(membership);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-      if (!Array.isArray(raw.ids) || raw.ids.some((id) => typeof id !== "string")) {
-        throw new HttpError(400, "並び順の指定が正しくありません", "validation");
-      }
-      const ids = raw.ids as string[];
+      const raw = asRecord(body);
+      const ids = parseIdList(raw, "並び順の指定が正しくありません");
       const confirmed = this.confirmedSongs(await this.store.listSongs(eventId));
       if (ids.length !== confirmed.length || new Set(ids).size !== ids.length || confirmed.some((song) => !ids.includes(song.id))) {
         throw new HttpError(400, "成立曲をすべて一度に並べてください", "validation");
       }
-      const byId = new Map(confirmed.map((song) => [song.id, song]));
-      const next: Song[] = [];
-      ids.forEach((id, index) => {
-        const song = byId.get(id);
-        if (!song) throw new HttpError(400, "並び順に不明な曲があります", "validation");
-        song.setlistOrder = (index + 1) * 10;
-        song.updatedAt = this.iso();
-        next.push(song);
-      });
+      const next = reorderSongsByIds(
+        confirmed,
+        ids,
+        (song, index) => {
+          song.setlistOrder = (index + 1) * 10;
+          song.updatedAt = this.iso();
+        },
+        "成立曲をすべて一度に並べてください",
+        "並び順に不明な曲があります",
+      );
       for (const song of next) await this.store.upsertSong(song);
       return next;
     });
@@ -895,7 +840,7 @@ export class JamService {
       const { event, membership } = await this.requireMember(eventId, auth.id);
       this.requireManager(membership);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const start = parseClockTime(raw.plannedStartTime);
       const confirmed = this.confirmedSongs(await this.store.listSongs(eventId));
       const index = confirmed.findIndex((song) => song.id === songId);
@@ -923,14 +868,13 @@ export class JamService {
       this.assertMutable(event);
       const song = await this.store.getSong(eventId, songId);
       if (!song) throw new HttpError(404, "曲が見つかりません", "not_found");
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const toUserId = typeof raw.toUserId === "string" ? raw.toUserId.trim() : "";
       if (!toUserId) throw new HttpError(400, "譲る相手を選んでください", "validation");
       const claims = parsePartClaims([{ part: raw.part, otherLabel: raw.otherLabel }]);
       const claim = claims[0];
       if (!claim) throw new HttpError(400, "パートを指定してください", "validation");
-      const key = partKey(claim.part, claim.otherLabel ?? null);
-      const current = song.parts.find((part) => partKey(part.part, part.otherLabel) === key);
+      const current = findPart(song, claim.part, claim.otherLabel);
       if (!current) throw new HttpError(404, "そのパートは空いています", "not_found");
       if (current.userId !== auth.id && !isManagerRole(membership.role)) {
         throw new HttpError(403, "このパートを譲れるのは担当者か管理者です", "forbidden");
@@ -1050,7 +994,7 @@ export class JamService {
       const user = await this.ensureUser(auth);
       const { event } = await this.requireMember(eventId, auth.id);
       this.assertMutable(event);
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const title = typeof raw.title === "string" ? raw.title.trim() : "";
       if (!title || title.length > 80) throw new HttpError(400, "トピックのタイトルを80文字以内で入力してください", "validation");
       const text = typeof raw.body === "string" ? raw.body.trim() : "";
@@ -1151,7 +1095,7 @@ export class JamService {
       this.assertMutable(event);
       const topic = await this.store.getTopic(eventId, topicId);
       if (!topic) throw new HttpError(404, "トピックが見つかりません", "not_found");
-      const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      const raw = asRecord(body);
       const text = typeof raw.body === "string" ? raw.body.trim() : "";
       if (!text || text.length > 2000) throw new HttpError(400, "メッセージを2000文字以内で入力してください", "validation");
       const members = await this.store.listMembershipsByEvent(eventId);

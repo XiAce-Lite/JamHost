@@ -170,7 +170,7 @@ textarea { min-height: 120px; resize: vertical; }
   margin: 10px 0;
 }
 .event-card { display: block; color: inherit; text-decoration: none; }
-.card-top, .sheet-head, .part-line {
+.card-top, .sheet-head {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -191,7 +191,7 @@ textarea { min-height: 120px; resize: vertical; }
 .song.declined { opacity: 0.72; }
 .song.declined strong { text-decoration: line-through; }
 
-.check-row, .check-block {
+.check-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -202,22 +202,13 @@ textarea { min-height: 120px; resize: vertical; }
   margin-top: 8px;
   font-weight: 700;
 }
-.check-block { display: block; }
-.check-row input, .inline-check input {
+.check-row input {
   width: 28px;
   height: 28px;
   min-height: 0;
   margin: 0;
   accent-color: var(--primary);
 }
-.inline-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 700; }
-.part-list { list-style: none; padding: 0; margin: 8px 0; }
-.part-line {
-  border-top: 1px solid var(--line);
-  padding: 8px 0;
-  align-items: flex-start;
-}
-.part-line.empty { color: var(--muted); }
 .part-actions { display: flex; flex-direction: column; align-items: flex-end; }
 .row-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .row-buttons .btn { margin-top: 8px; }
@@ -259,7 +250,6 @@ textarea { min-height: 120px; resize: vertical; }
   line-height: 1.15rem;
   font-weight: 800;
 }
-.planned { margin: 2px 0 0; font-weight: 800; color: #1e3a8a; }
 .song-links { display: flex; gap: 10px; margin: 4px 0 0; }
 .song-links a { font-weight: 800; }
 .minutes-bar {
@@ -279,8 +269,7 @@ textarea { min-height: 120px; resize: vertical; }
   margin: 0;
   white-space: nowrap;
 }
-.minutes-controls,
-.start-controls {
+.minutes-controls {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -437,7 +426,6 @@ textarea { min-height: 120px; resize: vertical; }
   font-size: 0.82rem;
   font-weight: 700;
 }
-.chip.taken { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
 .chip.mine { background: #1e3a8a; color: white; border-color: #1e3a8a; }
 .chip.locked { background: #f1f5f9; color: #94a3b8; border-style: solid; }
 .chip.transfer { background: #fff7ed; color: #9a3412; border: 1px dashed #f59e0b; }

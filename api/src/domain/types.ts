@@ -3,8 +3,6 @@ export const MAX_CAPACITY = 30;
 export const PART_IDS = ["Vo", "Cho", "Gt1", "Gt2", "Ba", "Drs", "Key1", "Key2", "Other"] as const;
 export type PartId = (typeof PART_IDS)[number];
 
-export const STANDARD_PARTS: PartId[] = ["Vo", "Cho", "Gt1", "Gt2", "Ba", "Drs", "Key1", "Key2"];
-
 export const REQUIRED_ORDERS = ["1drink", "1drink-or-food", "1food", "none"] as const;
 export type RequiredOrder = (typeof REQUIRED_ORDERS)[number];
 
@@ -150,6 +148,7 @@ export interface SongUpdate {
   musicalKey?: string;
   notes?: string;
   referenceUrl?: string;
+  chordSheetUrl?: string;
   status?: SongStatus;
 }
 
