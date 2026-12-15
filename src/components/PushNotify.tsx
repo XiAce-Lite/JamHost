@@ -64,8 +64,8 @@ export function PushNotifyPanel() {
 
   return (
     <section className="push-panel">
-      <h2>プッシュ通知</h2>
-      <p className="hint">掲示板のメンション（@表示名 / @ALL）を、この端末に届けます。</p>
+      <h2>この端末の通知</h2>
+      <p className="hint">掲示板のメンション（@表示名 / @ALL）を届けます。</p>
       {!support.ok ? <p className="banner">{support.message}</p> : null}
       {support.ok ? (
         <p className="hint">状態: {active ? "受け取り中" : Notification.permission === "denied" ? "拒否されています" : "オフ"}</p>
@@ -80,7 +80,7 @@ export function PushNotifyPanel() {
             </button>
           ) : (
             <button type="button" className="btn btn-primary" disabled={busy || Notification.permission === "denied"} onClick={() => void enable()}>
-              {busy ? "処理中…" : "この端末で受け取る"}
+              {busy ? "処理中…" : "受け取る"}
             </button>
           )}
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
+import { PushNotifyPanel } from "../components/PushNotify";
 import { ErrorText } from "../components/ui";
 import type { Profile } from "../types";
 
@@ -53,6 +54,7 @@ export function ProfilePage() {
       <button type="button" className="btn btn-primary" disabled={saving || !name.trim()} onClick={() => void save()}>
         {saving ? "保存中…" : "保存する"}
       </button>
+      <PushNotifyPanel />
     </main>
   );
 }

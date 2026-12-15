@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
-import { PushNotifyPanel } from "../components/PushNotify";
 import { ErrorText } from "../components/ui";
 import { ROLE_LABEL, formatJapaneseDate } from "../format";
 import type { EventLists, EventSummary } from "../types";
@@ -53,7 +52,6 @@ export function HomePage() {
     <main>
       <p className="lead">こんにちは、{profile?.displayName ?? "…"}さん</p>
       <ErrorText>{authError || error}</ErrorText>
-      <PushNotifyPanel />
       <Link className="btn btn-primary" to="/events/new">
         新しいイベントを作る
       </Link>

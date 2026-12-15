@@ -20,9 +20,14 @@ function Shell({ children }: { children: React.ReactNode }) {
           Jam Host
         </Link>
         {profile ? (
-          <Link to="/profile" className="who">
-            {profile.displayName}
-          </Link>
+          <div className="who-wrap">
+            <Link to="/profile" className="who" aria-describedby="who-tip">
+              {profile.displayName}
+            </Link>
+            <div className="who-tip" id="who-tip" role="tooltip">
+              表示名の変更と、この端末の通知オン／オフはここから
+            </div>
+          </div>
         ) : null}
       </header>
       {local && profile ? (
