@@ -5,6 +5,9 @@
     "FUNCTIONS_WORKER_RUNTIME": "node",
     "DATA_BACKEND": "file",
     "APP_STORAGE_CONNECTION_STRING": "",
-    "SITE_ADMIN_USER_IDS": ""
+    "SITE_ADMIN_USER_IDS": "",
+    "VAPID_PUBLIC_KEY": "",
+    "VAPID_PRIVATE_KEY": "",
+    "VAPID_SUBJECT": "mailto:admin@example.com"
   }
 }

@@ -1,4 +1,14 @@
-import type { BoardMessage, BoardRead, BoardTopic, EventRecord, Invite, Membership, Song, UserProfile } from "../domain/types";
+import type {
+  BoardMessage,
+  BoardRead,
+  BoardTopic,
+  EventRecord,
+  Invite,
+  Membership,
+  PushSubscriptionRecord,
+  Song,
+  UserProfile,
+} from "../domain/types";
 
 export interface Store {
   /** 同一プロセス内の読み書きを直列化し、パートの取り合いを失わないようにする。 */
@@ -34,4 +44,8 @@ export interface Store {
   listReads(eventId: string, userId: string): Promise<BoardRead[]>;
   upsertRead(read: BoardRead): Promise<void>;
   deleteTopicBundle(eventId: string, topicId: string): Promise<void>;
+
+  listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]>;
+  upsertPushSubscription(sub: PushSubscriptionRecord): Promise<void>;
+  deletePushSubscription(userId: string, endpointHash: string): Promise<void>;
 }

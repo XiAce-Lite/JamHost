@@ -15,3 +15,12 @@ createRoot(root).render(
     </BrowserRouter>
   </AuthProvider>,
 );
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data as { type?: string; url?: string } | null;
+    if (data?.type === "jam-host-navigate" && typeof data.url === "string") {
+      window.location.assign(data.url);
+    }
+  });
+}

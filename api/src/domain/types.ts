@@ -184,6 +184,18 @@ export interface BoardRead {
   lastReadAt: string;
 }
 
+/** Web Push の購読（端末ごと）。endpoint のハッシュを行キーにする。 */
+export interface PushSubscriptionRecord {
+  userId: string;
+  endpoint: string;
+  endpointHash: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class HttpError extends Error {
   constructor(
     public status: number,

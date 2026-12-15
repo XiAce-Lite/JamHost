@@ -1,4 +1,14 @@
-import type { BoardMessage, BoardRead, BoardTopic, EventRecord, Invite, Membership, Song, UserProfile } from "../domain/types";
+import type {
+  BoardMessage,
+  BoardRead,
+  BoardTopic,
+  EventRecord,
+  Invite,
+  Membership,
+  PushSubscriptionRecord,
+  Song,
+  UserProfile,
+} from "../domain/types";
 import type { Store } from "./types";
 
 export interface DbShape {
@@ -10,6 +20,7 @@ export interface DbShape {
   topics: BoardTopic[];
   messages: BoardMessage[];
   reads: BoardRead[];
+  pushSubscriptions: PushSubscriptionRecord[];
 }
 
 function clone<T>(value: T): T {
@@ -25,6 +36,7 @@ export class MemoryStore implements Store {
   protected topics: BoardTopic[] = [];
   protected messages: BoardMessage[] = [];
   protected reads: BoardRead[] = [];
+  protected pushSubscriptions: PushSubscriptionRecord[] = [];
   private tail: Promise<unknown> = Promise.resolve();
 
   transaction<T>(fn: () => Promise<T>): Promise<T> {
@@ -46,6 +58,7 @@ export class MemoryStore implements Store {
       topics: this.topics,
       messages: this.messages,
       reads: this.reads,
+      pushSubscriptions: this.pushSubscriptions,
     };
   }
 
@@ -58,6 +71,7 @@ export class MemoryStore implements Store {
     this.topics = data.topics ?? [];
     this.messages = data.messages ?? [];
     this.reads = data.reads ?? [];
+    this.pushSubscriptions = data.pushSubscriptions ?? [];
   }
 
   protected async onWrite(): Promise<void> {
@@ -200,6 +214,27 @@ export class MemoryStore implements Store {
     this.topics = this.topics.filter((item) => !(item.eventId === eventId && item.id === topicId));
     this.messages = this.messages.filter((item) => !(item.eventId === eventId && item.topicId === topicId));
     this.reads = this.reads.filter((item) => !(item.eventId === eventId && item.topicId === topicId));
+    await this.onWrite();
+  }
+
+  async listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]> {
+    return clone(this.pushSubscriptions.filter((item) => item.userId === userId));
+  }
+
+  async upsertPushSubscription(sub: PushSubscriptionRecord): Promise<void> {
+    const copy = clone(sub);
+    const index = this.pushSubscriptions.findIndex(
+      (item) => item.userId === copy.userId && item.endpointHash === copy.endpointHash,
+    );
+    if (index >= 0) this.pushSubscriptions[index] = copy;
+    else this.pushSubscriptions.push(copy);
+    await this.onWrite();
+  }
+
+  async deletePushSubscription(userId: string, endpointHash: string): Promise<void> {
+    this.pushSubscriptions = this.pushSubscriptions.filter(
+      (item) => !(item.userId === userId && item.endpointHash === endpointHash),
+    );
     await this.onWrite();
   }
 }

@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { describe, it } from "node:test";
+import * as webpush from "web-push";
 import { encodePrincipal } from "./auth/principal";
 import { HttpError, type AuthUser } from "./domain/types";
 import { handleApi } from "./http/handle";
@@ -10,6 +11,7 @@ import { JamService } from "./service/jam";
 import { FileStore } from "./store/file";
 import { PART_TRANSFER_TOPIC_ID, PART_TRANSFER_TOPIC_TITLE } from "./domain/types";
 import { MemoryStore } from "./store/memory";
+import { hashEndpoint } from "./push/webPush";
 
 class LegacyStore extends MemoryStore {
   async dropTopics(eventId: string) {
@@ -73,6 +75,41 @@ describe("authorization and jam flow", () => {
       app.createSong(stranger, created.id, { title: "夜に駆ける", artist: "", musicalKey: "", notes: "", referenceUrl: "", parts: [{ part: "Vo" }] }),
       404,
     );
+  });
+
+  it("saves and removes push subscriptions when VAPID keys are set", async () => {
+    const previous = {
+      publicKey: process.env.VAPID_PUBLIC_KEY,
+      privateKey: process.env.VAPID_PRIVATE_KEY,
+      subject: process.env.VAPID_SUBJECT,
+    };
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    const bare = service();
+    assert.throws(() => bare.getVapidPublicKey(), (error: unknown) => error instanceof HttpError && error.status === 503);
+
+    const keys = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = keys.publicKey;
+    process.env.VAPID_PRIVATE_KEY = keys.privateKey;
+    process.env.VAPID_SUBJECT = "mailto:test@example.com";
+    const store = new MemoryStore();
+    const app = service(store);
+    assert.equal(app.getVapidPublicKey().publicKey, keys.publicKey);
+    await app.savePushSubscription(member, {
+      endpoint: "https://example.com/push/abc",
+      keys: { p256dh: "dGVzdA", auth: "YXV0aA" },
+    });
+    assert.equal((await app.listMyPushSubscriptions(member)).count, 1);
+    assert.equal((await store.listPushSubscriptions(member.id))[0]?.endpointHash, hashEndpoint("https://example.com/push/abc"));
+    await app.deletePushSubscription(member, { endpoint: "https://example.com/push/abc" });
+    assert.equal((await app.listMyPushSubscriptions(member)).count, 0);
+
+    if (previous.publicKey === undefined) delete process.env.VAPID_PUBLIC_KEY;
+    else process.env.VAPID_PUBLIC_KEY = previous.publicKey;
+    if (previous.privateKey === undefined) delete process.env.VAPID_PRIVATE_KEY;
+    else process.env.VAPID_PRIVATE_KEY = previous.privateKey;
+    if (previous.subject === undefined) delete process.env.VAPID_SUBJECT;
+    else process.env.VAPID_SUBJECT = previous.subject;
   });
 
   it("lets a site admin see and manage every event without joining the roster", async () => {

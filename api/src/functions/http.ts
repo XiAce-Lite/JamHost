@@ -27,6 +27,8 @@ const routes: { name: string; route: string }[] = [
   { name: "songMinutes", route: "events/{id}/song-minutes" },
   { name: "confirmedOrder", route: "events/{id}/confirmed-order" },
   { name: "plannedStart", route: "events/{id}/songs/{songId}/planned-start" },
+  { name: "pushVapid", route: "push/vapid-public-key" },
+  { name: "pushSubscriptions", route: "push/subscriptions" },
 ];
 
 function requestUrl(req: HttpRequest): URL {
@@ -39,7 +41,7 @@ function requestUrl(req: HttpRequest): URL {
 
 async function handler(req: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> {
   let body: unknown;
-  if (req.method !== "GET" && req.method !== "DELETE") {
+  if (req.method !== "GET" && req.method !== "HEAD") {
     const text = await req.text();
     if (text) {
       try {
@@ -56,6 +58,7 @@ async function handler(req: HttpRequest, context: InvocationContext): Promise<Ht
       pathname: url.pathname,
       query: url.searchParams,
       principalHeader: req.headers.get("x-ms-client-principal"),
+      userAgent: req.headers.get("user-agent"),
       body,
     });
     return {

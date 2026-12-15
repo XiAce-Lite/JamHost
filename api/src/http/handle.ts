@@ -9,6 +9,7 @@ export interface ApiRequest {
   pathname: string;
   query: URLSearchParams;
   principalHeader: string | null;
+  userAgent?: string | null;
   body: unknown;
 }
 
@@ -107,6 +108,18 @@ export async function handleApi(request: ApiRequest, store?: Store): Promise<Api
       const displayName =
         request.body && typeof request.body === "object" ? (request.body as { displayName?: unknown }).displayName : undefined;
       return { status: 200, body: await service.updateDisplayName(user, displayName) };
+    }
+    if (path === "/push/vapid-public-key" && method === "GET") {
+      return { status: 200, body: service.getVapidPublicKey() };
+    }
+    if (path === "/push/subscriptions" && method === "GET") {
+      return { status: 200, body: await service.listMyPushSubscriptions(user) };
+    }
+    if (path === "/push/subscriptions" && method === "POST") {
+      return { status: 201, body: await service.savePushSubscription(user, request.body, request.userAgent ?? "") };
+    }
+    if (path === "/push/subscriptions" && method === "DELETE") {
+      return { status: 200, body: await service.deletePushSubscription(user, request.body) };
     }
     if (path === "/geocode" && method === "GET") {
       const q = (request.query.get("q") || "").trim();

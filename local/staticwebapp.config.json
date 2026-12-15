@@ -17,13 +17,21 @@
       "allowedRoles": ["anonymous", "authenticated"]
     },
     {
+      "route": "/sw.js",
+      "allowedRoles": ["anonymous", "authenticated"]
+    },
+    {
+      "route": "/manifest.webmanifest",
+      "allowedRoles": ["anonymous", "authenticated"]
+    },
+    {
       "route": "/*",
       "allowedRoles": ["authenticated"]
     }
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/.auth/*", "/api/*", "/assets/*", "/favicon.svg"]
+    "exclude": ["/.auth/*", "/api/*", "/assets/*", "/favicon.svg", "/sw.js", "/manifest.webmanifest"]
   },
   "responseOverrides": {
     "401": {

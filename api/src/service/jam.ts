@@ -10,10 +10,12 @@ import {
   type Invite,
   type Membership,
   type PartClaimInput,
+  type PushSubscriptionRecord,
   type Role,
   type Song,
   type UserProfile,
 } from "../domain/types";
+import { getVapidConfig, hashEndpoint, parsePushSubscriptionBody, sendMentionPushes } from "../push/webPush";
 import {
   addMinutesToClock,
   emailsEqual,
@@ -1044,7 +1046,7 @@ export class JamService {
   }
 
   async createTopic(auth: AuthUser, eventId: string, body: unknown) {
-    return this.store.transaction(async () => {
+    const result = await this.store.transaction(async () => {
       const user = await this.ensureUser(auth);
       const { event } = await this.requireMember(eventId, auth.id);
       this.assertMutable(event);
@@ -1075,7 +1077,7 @@ export class JamService {
           await this.store.upsertTopic(topic);
           await this.store.upsertRead({ eventId, userId: user.id, topicId: topic.id, lastReadAt: now });
         }
-        return { topic, message };
+        return { topic, message, eventTitle: event.title };
       }
       const now = this.iso();
       const topic = {
@@ -1104,8 +1106,17 @@ export class JamService {
         await this.store.upsertMessage(message);
         await this.store.upsertRead({ eventId, userId: user.id, topicId: topic.id, lastReadAt: now });
       }
-      return { topic, message };
+      return { topic, message, eventTitle: event.title };
     });
+    if (result.message?.mentionUserIds.length) {
+      await this.notifyBoardMentions({
+        eventId,
+        eventTitle: result.eventTitle,
+        authorName: result.message.displayName,
+        mentionUserIds: result.message.mentionUserIds,
+      });
+    }
+    return { topic: result.topic, message: result.message };
   }
 
   async listMessages(auth: AuthUser, eventId: string, topicId: string) {
@@ -1133,7 +1144,7 @@ export class JamService {
   }
 
   async postMessage(auth: AuthUser, eventId: string, topicId: string, body: unknown) {
-    return this.store.transaction(async () => {
+    const result = await this.store.transaction(async () => {
       const user = await this.ensureUser(auth);
       const { event } = await this.requireMember(eventId, auth.id);
       this.assertMutable(event);
@@ -1158,7 +1169,88 @@ export class JamService {
       topic.updatedAt = now;
       await this.store.upsertTopic(topic);
       await this.store.upsertRead({ eventId, userId: user.id, topicId, lastReadAt: now });
-      return message;
+      return { message, eventTitle: event.title };
+    });
+    if (result.message.mentionUserIds.length) {
+      await this.notifyBoardMentions({
+        eventId,
+        eventTitle: result.eventTitle,
+        authorName: result.message.displayName,
+        mentionUserIds: result.message.mentionUserIds,
+      });
+    }
+    return result.message;
+  }
+
+  private async notifyBoardMentions(opts: {
+    eventId: string;
+    eventTitle: string;
+    authorName: string;
+    mentionUserIds: string[];
+  }): Promise<void> {
+    try {
+      await sendMentionPushes(this.store, {
+        userIds: opts.mentionUserIds,
+        title: "Jam Host - 新着メンション",
+        body: `「${opts.eventTitle}」の掲示板で ${opts.authorName} さんからメンションがありました`,
+        url: `/events/${opts.eventId}?tab=board`,
+      });
+    } catch {
+      // 通知失敗で投稿自体は成功のままにする
+    }
+  }
+
+  getVapidPublicKey(): { publicKey: string } {
+    const vapid = getVapidConfig();
+    if (!vapid) throw new HttpError(503, "プッシュ通知はまだ設定されていません", "push_unconfigured");
+    return { publicKey: vapid.publicKey };
+  }
+
+  async savePushSubscription(auth: AuthUser, body: unknown, userAgent = ""): Promise<{ ok: true }> {
+    return this.store.transaction(async () => {
+      await this.ensureUser(auth);
+      if (!getVapidConfig()) throw new HttpError(503, "プッシュ通知はまだ設定されていません", "push_unconfigured");
+      let parsed: { endpoint: string; p256dh: string; auth: string };
+      try {
+        parsed = parsePushSubscriptionBody(body);
+      } catch {
+        throw new HttpError(400, "購読情報の形式が正しくありません", "validation");
+      }
+      const now = this.iso();
+      const existing = (await this.store.listPushSubscriptions(auth.id)).find((item) => item.endpoint === parsed.endpoint);
+      const record: PushSubscriptionRecord = {
+        userId: auth.id,
+        endpoint: parsed.endpoint,
+        endpointHash: hashEndpoint(parsed.endpoint),
+        p256dh: parsed.p256dh,
+        auth: parsed.auth,
+        userAgent: userAgent.slice(0, 200),
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      await this.store.upsertPushSubscription(record);
+      return { ok: true as const };
+    });
+  }
+
+  async deletePushSubscription(auth: AuthUser, body: unknown): Promise<{ ok: true }> {
+    return this.store.transaction(async () => {
+      await this.ensureUser(auth);
+      const endpoint =
+        body && typeof body === "object" && typeof (body as { endpoint?: unknown }).endpoint === "string"
+          ? (body as { endpoint: string }).endpoint.trim()
+          : "";
+      if (!endpoint) throw new HttpError(400, "endpoint を指定してください", "validation");
+      await this.store.deletePushSubscription(auth.id, hashEndpoint(endpoint));
+      return { ok: true as const };
+    });
+  }
+
+  async listMyPushSubscriptions(auth: AuthUser): Promise<{ count: number }> {
+    return this.store.transaction(async () => {
+      await this.ensureUser(auth);
+      const subs = await this.store.listPushSubscriptions(auth.id);
+      return { count: subs.length };
     });
   }
 

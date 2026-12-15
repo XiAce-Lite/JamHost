@@ -1,5 +1,15 @@
 import { RestError, TableClient } from "@azure/data-tables";
-import type { BoardMessage, BoardRead, BoardTopic, EventRecord, Invite, Membership, Song, UserProfile } from "../domain/types";
+import type {
+  BoardMessage,
+  BoardRead,
+  BoardTopic,
+  EventRecord,
+  Invite,
+  Membership,
+  PushSubscriptionRecord,
+  Song,
+  UserProfile,
+} from "../domain/types";
 import type { Store } from "./types";
 
 const TABLES = {
@@ -13,6 +23,7 @@ const TABLES = {
   topics: "JamBoardTopics",
   messages: "JamBoardMessages",
   reads: "JamBoardReads",
+  pushSubscriptions: "JamPushSubscriptions",
 } as const;
 
 function key(value: string): string {
@@ -216,5 +227,17 @@ export class TableStore implements Store {
         await this.remove(TABLES.reads, key(eventId), key(`${read.userId}:${read.topicId}`));
       }
     }
+  }
+
+  async listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]> {
+    return this.listJson<PushSubscriptionRecord>(TABLES.pushSubscriptions, key(userId));
+  }
+
+  async upsertPushSubscription(sub: PushSubscriptionRecord): Promise<void> {
+    await this.writeJson(TABLES.pushSubscriptions, key(sub.userId), key(sub.endpointHash), sub);
+  }
+
+  async deletePushSubscription(userId: string, endpointHash: string): Promise<void> {
+    await this.remove(TABLES.pushSubscriptions, key(userId), key(endpointHash));
   }
 }

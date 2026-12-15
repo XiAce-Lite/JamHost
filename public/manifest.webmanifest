@@ -1,0 +1,19 @@
+{
+  "name": "Jam Host",
+  "short_name": "Jam Host",
+  "description": "招待制のセッション（ジャム）管理",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#0f6b4c",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
