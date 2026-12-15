@@ -1113,6 +1113,7 @@ export class JamService {
         eventId,
         eventTitle: result.eventTitle,
         authorName: result.message.displayName,
+        messageBody: result.message.body,
         mentionUserIds: result.message.mentionUserIds,
       });
     }
@@ -1176,23 +1177,33 @@ export class JamService {
         eventId,
         eventTitle: result.eventTitle,
         authorName: result.message.displayName,
+        messageBody: result.message.body,
         mentionUserIds: result.message.mentionUserIds,
       });
     }
     return result.message;
   }
 
+  private pushBodyPreview(authorName: string, messageBody: string): string {
+    const compact = messageBody.replace(/\s+/g, " ").trim();
+    const max = 60;
+    const snippet = compact.length > max ? `${compact.slice(0, max)}…` : compact;
+    return `${authorName}: ${snippet}`;
+  }
+
   private async notifyBoardMentions(opts: {
     eventId: string;
     eventTitle: string;
     authorName: string;
+    messageBody: string;
     mentionUserIds: string[];
   }): Promise<void> {
     try {
+      const title = opts.eventTitle.trim() || "Jam Host";
       await sendMentionPushes(this.store, {
         userIds: opts.mentionUserIds,
-        title: "Jam Host - 新着メンション",
-        body: `「${opts.eventTitle}」の掲示板で ${opts.authorName} さんからメンションがありました`,
+        title: title.length > 40 ? `${title.slice(0, 40)}…` : title,
+        body: this.pushBodyPreview(opts.authorName, opts.messageBody),
         url: `/events/${opts.eventId}?tab=board`,
       });
     } catch {
