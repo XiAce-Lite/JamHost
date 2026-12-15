@@ -505,7 +505,8 @@ export class JamService {
       const manager = isManagerRole(membership.role);
       const invites = await this.store.listInvitesByEvent(eventId);
       return invites
-        .filter((invite) => manager || (this.inviteActive(invite) && !invite.emailRestriction))
+        .filter((invite) => this.inviteActive(invite))
+        .filter((invite) => manager || !invite.emailRestriction)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((invite) => this.toInviteView(invite));
     });
@@ -924,20 +925,20 @@ export class JamService {
     const membership = members.find((member) => member.userId === userId) ?? null;
     const manager = this.isSiteAdmin(userId) || (membership ? isManagerRole(membership.role) : false);
     const readAt = new Map(reads.map((read) => [read.topicId, read.lastReadAt]));
+    const mentionsByTopic = new Map<string, number>();
+    for (const message of messages) {
+      if (message.userId === userId || !message.mentionUserIds.includes(userId)) continue;
+      const last = readAt.get(message.topicId) ?? "";
+      if (message.createdAt <= last) continue;
+      mentionsByTopic.set(message.topicId, (mentionsByTopic.get(message.topicId) ?? 0) + 1);
+    }
     const unreadTopicIds: string[] = [];
     let unreadCount = 0;
     const decorated = topics
       .map((topic) => {
-        const last = readAt.get(topic.id) ?? "";
         const pinned = this.isFixedTopic(topic);
         const canDelete = manager || (!pinned && topic.createdBy === userId);
-        const unreadMentions = messages.filter(
-          (message) =>
-            message.topicId === topic.id &&
-            message.userId !== userId &&
-            message.mentionUserIds.includes(userId) &&
-            message.createdAt > last,
-        ).length;
+        const unreadMentions = mentionsByTopic.get(topic.id) ?? 0;
         if (unreadMentions > 0) {
           unreadCount += unreadMentions;
           unreadTopicIds.push(topic.id);

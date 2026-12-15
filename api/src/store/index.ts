@@ -9,6 +9,7 @@ function createStore(): Store {
   const backend = (process.env.DATA_BACKEND || "file").toLowerCase();
   const inAzure = Boolean(process.env.WEBSITE_INSTANCE_ID);
   if (backend === "table") {
+    // AZURE_STORAGE_CONNECTION_STRING は旧設定向けのフォールバック（削除しない）
     const connection =
       process.env.APP_STORAGE_CONNECTION_STRING || process.env.AZURE_STORAGE_CONNECTION_STRING || "";
     if (!connection) {

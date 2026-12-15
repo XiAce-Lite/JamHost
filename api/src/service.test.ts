@@ -250,6 +250,9 @@ describe("authorization and jam flow", () => {
     const second = await app.createInvite(organizer, created.id, {});
     await app.revokeInvite(organizer, created.id, second.token);
     await rejects(app.acceptInvite(other, second.token), 404);
+    const listed = await app.listInvites(organizer, created.id);
+    assert.equal(listed.some((invite) => invite.token === second.token), false);
+    assert.ok(listed.every((invite) => invite.active));
 
     const expiring = await app.createInvite(organizer, created.id, { expiresInDays: 1 });
     const later = service(store, new Date("2026-12-20T00:00:00+09:00"));

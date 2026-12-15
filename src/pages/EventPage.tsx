@@ -31,6 +31,8 @@ export function EventPage() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [people, setPeople] = useState<Participant[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [songsReady, setSongsReady] = useState(false);
+  const [invitesReady, setInvitesReady] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [showPeople, setShowPeople] = useState(false);
@@ -38,32 +40,41 @@ export function EventPage() {
   const [consult, setConsult] = useState<{ title: string; body: string } | null>(null);
   const [actionError, setActionError] = useState("");
 
-  const load = useCallback(async () => {
+  const loadCore = useCallback(async () => {
     const nextEvent = await api<EventDetail>(`/api/events/${id}`);
-    const [nextSongs, nextPeople, nextInvites] = await Promise.all([
-      api<Song[]>(`/api/events/${id}/songs`),
+    const [nextPeople, board] = await Promise.all([
       api<Participant[]>(`/api/events/${id}/participants`),
-      api<Invite[]>(`/api/events/${id}/invites`),
+      api<{ unreadCount: number }>(`/api/events/${id}/board/topics`).catch(() => ({ unreadCount: 0 })),
     ]);
     setEvent(nextEvent);
-    setSongs(nextSongs);
     setPeople(nextPeople);
-    setInvites(nextInvites);
+    setUnread(board.unreadCount);
     setError("");
-    try {
-      const board = await api<{ unreadCount: number }>(`/api/events/${id}/board/topics`);
-      setUnread(board.unreadCount);
-    } catch {
-      setUnread(0);
-    }
+    return nextEvent;
+  }, [id]);
+
+  const loadSongs = useCallback(async () => {
+    const nextSongs = await api<Song[]>(`/api/events/${id}/songs`);
+    setSongs(nextSongs);
+    setSongsReady(true);
+  }, [id]);
+
+  const loadInvites = useCallback(async () => {
+    const nextInvites = await api<Invite[]>(`/api/events/${id}/invites`);
+    setInvites(nextInvites);
+    setInvitesReady(true);
   }, [id]);
 
   useEffect(() => {
     let cancel = false;
     setLoading(true);
     setEvent(null);
+    setSongs([]);
+    setInvites([]);
+    setSongsReady(false);
+    setInvitesReady(false);
     setError("");
-    load()
+    loadCore()
       .catch((caught) => {
         if (cancel) return;
         if (caught instanceof ApiError && caught.status === 404) return;
@@ -75,12 +86,44 @@ export function EventPage() {
     return () => {
       cancel = true;
     };
-  }, [load]);
+  }, [loadCore]);
+
+  const manager = event ? event.myRole === "organizer" || event.myRole === "co-organizer" : false;
+  const visibleTab: Tab =
+    tab === "songs"
+      ? "songs"
+      : tab === "confirmed"
+        ? "confirmed"
+        : tab === "board"
+          ? "board"
+          : tab === "invite" && manager
+            ? "invite"
+            : "guide";
+
+  useEffect(() => {
+    if (!event) return;
+    let cancel = false;
+    if (visibleTab === "songs" || visibleTab === "confirmed") {
+      loadSongs().catch((caught) => {
+        if (!cancel) setActionError(caught instanceof ApiError ? caught.message : "曲を読み込めませんでした");
+      });
+    }
+    if (visibleTab === "invite") {
+      loadInvites().catch((caught) => {
+        if (!cancel) setActionError(caught instanceof ApiError ? caught.message : "招待を読み込めませんでした");
+      });
+    }
+    return () => {
+      cancel = true;
+    };
+  }, [event, visibleTab, loadSongs, loadInvites]);
 
   async function reload() {
     setActionError("");
     try {
-      await load();
+      await loadCore();
+      if (visibleTab === "songs" || visibleTab === "confirmed") await loadSongs();
+      if (visibleTab === "invite") await loadInvites();
     } catch (caught) {
       setActionError(caught instanceof ApiError ? caught.message : "更新できませんでした");
     }
@@ -132,15 +175,12 @@ export function EventPage() {
     );
   }
 
-  const manager = event.myRole === "organizer" || event.myRole === "co-organizer";
-  const visibleTab: Tab =
-    tab === "songs" ? "songs" : tab === "confirmed" ? "confirmed" : tab === "board" ? "board" : tab === "invite" && manager ? "invite" : "guide";
   const tabs: { id: Tab; label: string }[] = [
     { id: "guide", label: "案内" },
     { id: "songs", label: "希望曲" },
     { id: "confirmed", label: "成立曲" },
     { id: "board", label: "掲示板" },
-    { id: "invite", label: "招待" },
+    ...(manager ? [{ id: "invite" as const, label: "招待" }] : []),
   ];
   const songBoardCommon = {
     eventId: event.id,
@@ -178,25 +218,29 @@ export function EventPage() {
       </div>
 
       {visibleTab === "songs" ? (
-        <SongBoard
-          {...songBoardCommon}
-          list="requests"
-          onConsult={(draft: { title: string; body: string }) => {
-            void (async () => {
-              try {
-                await api(`/api/events/${event.id}/board/transfer-topic`, { method: "POST", body: "{}" });
-                setConsult(draft);
-                setParams({ tab: "board" });
-              } catch (caught) {
-                setActionError(caught instanceof ApiError ? caught.message : "掲示板を開けませんでした");
-              }
-            })();
-          }}
-        />
+        songsReady ? (
+          <SongBoard
+            {...songBoardCommon}
+            list="requests"
+            onConsult={(draft: { title: string; body: string }) => {
+              void (async () => {
+                try {
+                  await api(`/api/events/${event.id}/board/transfer-topic`, { method: "POST", body: "{}" });
+                  setConsult(draft);
+                  setParams({ tab: "board" });
+                } catch (caught) {
+                  setActionError(caught instanceof ApiError ? caught.message : "掲示板を開けませんでした");
+                }
+              })();
+            }}
+          />
+        ) : (
+          <p className="center">読み込み中…</p>
+        )
       ) : null}
 
       {visibleTab === "confirmed" ? (
-        <SongBoard {...songBoardCommon} list="confirmed" />
+        songsReady ? <SongBoard {...songBoardCommon} list="confirmed" /> : <p className="center">読み込み中…</p>
       ) : null}
 
       {visibleTab === "board" ? (
@@ -211,7 +255,11 @@ export function EventPage() {
       ) : null}
 
       {visibleTab === "invite" ? (
-        <InvitePanel eventId={event.id} invites={invites} isPast={event.isPast} canManage={manager} onChange={reload} />
+        invitesReady ? (
+          <InvitePanel eventId={event.id} invites={invites} isPast={event.isPast} canManage={manager} onChange={reload} />
+        ) : (
+          <p className="center">読み込み中…</p>
+        )
       ) : null}
 
       {visibleTab === "guide" ? (

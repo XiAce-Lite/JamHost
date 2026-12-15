@@ -49,7 +49,9 @@ export function InvitePanel({
   const [revokeToken, setRevokeToken] = useState("");
   const [qrSrc, setQrSrc] = useState("");
 
-  const active = invites.find((invite) => invite.active) ?? null;
+  const activeInvites = invites.filter((invite) => invite.active);
+  const active = activeInvites[0] ?? null;
+  const others = activeInvites.slice(1);
   const link = active ? `${window.location.origin}/invite/${active.token}` : "";
 
   async function createInvite() {
@@ -180,33 +182,27 @@ export function InvitePanel({
           </button>
         </>
       ) : null}
-      {invites.filter((invite) => invite !== active).length > 0 ? (
+      {others.length > 0 ? (
         <>
           <h2>ほかのリンク</h2>
-          {invites
-            .filter((invite) => invite !== active)
-            .map((invite) => {
-              const href = `${window.location.origin}/invite/${invite.token}`;
-              return (
-                <div key={invite.token} className="card">
-                  <p>{invite.active ? "有効" : "無効"} ・ {invite.useCount}人参加</p>
-                  {invite.emailRestriction ? <p className="hint">{invite.emailRestriction} 専用</p> : null}
-                  {invite.active ? (
-                    <>
-                      <p className="invite-link">{href}</p>
-                      <button type="button" className="btn btn-secondary" onClick={() => void copy(href, invite.token)}>
-                        {copied === invite.token ? "コピーしました" : "リンクをコピー"}
-                      </button>
-                      {canManage && !isPast ? (
-                        <button type="button" className="btn btn-danger" onClick={() => setRevokeToken(invite.token)}>
-                          無効にする
-                        </button>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-              );
-            })}
+          {others.map((invite) => {
+            const href = `${window.location.origin}/invite/${invite.token}`;
+            return (
+              <div key={invite.token} className="card">
+                <p>有効 ・ {invite.useCount}人参加</p>
+                {invite.emailRestriction ? <p className="hint">{invite.emailRestriction} 専用</p> : null}
+                <p className="invite-link">{href}</p>
+                <button type="button" className="btn btn-secondary" onClick={() => void copy(href, invite.token)}>
+                  {copied === invite.token ? "コピーしました" : "リンクをコピー"}
+                </button>
+                {canManage && !isPast ? (
+                  <button type="button" className="btn btn-danger" onClick={() => setRevokeToken(invite.token)}>
+                    無効にする
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
         </>
       ) : null}
       {canManage && revokeToken ? (
