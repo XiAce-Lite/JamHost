@@ -145,7 +145,7 @@ export function InvitePanel({
             このリンクから {active.useCount} 人参加
             {active.expiresAt ? ` ・ 期限 ${new Date(active.expiresAt).toLocaleString("ja-JP")}` : ""}
             {active.maxUses ? ` ・ 上限 ${active.maxUses} 回` : ""}
-            {active.emailRestriction ? ` ・ ${active.emailRestriction} 専用` : ""}
+            {active.emailRestricted ? " ・ メール限定" : ""}
           </p>
           {canManage && !isPast ? (
             <button type="button" className="btn btn-danger" onClick={() => setRevokeToken(active.token)}>
@@ -190,7 +190,7 @@ export function InvitePanel({
             return (
               <div key={invite.token} className="card">
                 <p>有効 ・ {invite.useCount}人参加</p>
-                {invite.emailRestriction ? <p className="hint">{invite.emailRestriction} 専用</p> : null}
+                {invite.emailRestricted ? <p className="hint">メール限定</p> : null}
                 <p className="invite-link">{href}</p>
                 <button type="button" className="btn btn-secondary" onClick={() => void copy(href, invite.token)}>
                   {copied === invite.token ? "コピーしました" : "リンクをコピー"}

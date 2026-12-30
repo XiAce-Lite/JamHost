@@ -85,8 +85,8 @@ export function InvitePage() {
       </div>
       {event.description ? <p className="pre card">{event.description}</p> : null}
       <ErrorText>{error}</ErrorText>
-      {preview.emailRestriction && !preview.emailAllowed ? (
-        <p className="banner">この招待は {preview.emailRestriction} 専用です。そのアカウントでログインしてください。</p>
+      {preview.emailRestricted && !preview.emailAllowed ? (
+        <p className="banner">この招待は指定されたアカウント専用です。そのアカウントでログインしてください。</p>
       ) : null}
       {preview.isPast ? <p className="banner">このセッションは終了しています。</p> : null}
       {preview.full && !preview.alreadyJoined ? <p className="banner">定員に達しています。</p> : null}

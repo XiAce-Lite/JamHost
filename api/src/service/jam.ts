@@ -381,8 +381,7 @@ export class JamService {
   async listParticipants(auth: AuthUser, eventId: string): Promise<ParticipantView[]> {
     return this.store.transaction(async () => {
       await this.ensureUser(auth);
-      const { membership } = await this.requireMember(eventId, auth.id);
-      const manager = isManagerRole(membership.role);
+      await this.requireMember(eventId, auth.id);
       const members = await this.store.listMembershipsByEvent(eventId);
       return members
         .sort((a, b) => ROLE_RANK[a.role] - ROLE_RANK[b.role] || a.displayName.localeCompare(b.displayName, "ja"))
@@ -391,7 +390,6 @@ export class JamService {
           displayName: item.displayName,
           role: item.role,
           joinedAt: item.joinedAt,
-          ...(manager ? { email: item.email } : {}),
         }));
     });
   }
@@ -493,7 +491,7 @@ export class JamService {
       maxUses: invite.maxUses,
       useCount: invite.useCount,
       revokedAt: invite.revokedAt,
-      emailRestriction: invite.emailRestriction,
+      emailRestricted: Boolean(invite.emailRestriction),
       active: this.inviteActive(invite),
     };
   }
@@ -536,7 +534,7 @@ export class JamService {
       const membership = members.find((member) => member.userId === user.id) ?? null;
       return {
         token,
-        emailRestriction: invite.emailRestriction,
+        emailRestricted: Boolean(invite.emailRestriction),
         emailAllowed: !invite.emailRestriction || emailsEqual(invite.emailRestriction, user.email),
         alreadyJoined: Boolean(membership),
         full: members.length >= event.capacity,

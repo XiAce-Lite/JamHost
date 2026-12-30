@@ -42,7 +42,6 @@ export function ProfilePage() {
         名前
         <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
       </label>
-      <p className="hint">ログイン: {profile?.email || "メールアドレスなし"}</p>
       {profile?.id ? (
         <p className="hint">
           ユーザー ID: <code>{profile.id}</code>

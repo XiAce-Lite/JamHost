@@ -580,7 +580,7 @@ describe("authorization and jam flow", () => {
         pathname: "/api/events",
         query: new URLSearchParams(),
         principalHeader: encodePrincipal(organizer),
-        body: futureEvent,
+        body: { ...futureEvent, date: "2027-12-20" },
       },
       store,
     );
@@ -696,7 +696,7 @@ describe("authorization and jam flow", () => {
       reloaded,
     );
     const managersView = managerList.body as { email?: string }[];
-    assert.equal(managersView.some((person) => person.email === "member@example.com"), true);
+    assert.equal(managersView.every((person) => person.email === undefined), true);
   });
 
   it("mentions every participant except the author when the message contains @all", async () => {

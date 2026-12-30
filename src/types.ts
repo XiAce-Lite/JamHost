@@ -69,7 +69,6 @@ export interface Participant {
   displayName: string;
   role: Role;
   joinedAt: string;
-  email?: string;
 }
 
 export interface Invite {
@@ -79,13 +78,13 @@ export interface Invite {
   maxUses: number | null;
   useCount: number;
   revokedAt: string | null;
-  emailRestriction: string | null;
+  emailRestricted: boolean;
   active: boolean;
 }
 
 export interface InvitePreview {
   token: string;
-  emailRestriction: string | null;
+  emailRestricted: boolean;
   emailAllowed: boolean;
   alreadyJoined: boolean;
   full: boolean;

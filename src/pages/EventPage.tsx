@@ -328,7 +328,6 @@ export function EventPage() {
               <li key={person.userId}>
                 <strong>{person.displayName}</strong>
                 <span className="badge">{ROLE_LABEL[person.role]}</span>
-                {person.email ? <p className="hint">{person.email}</p> : null}
                 {!event.isPast && event.myRole === "organizer" && person.role !== "organizer" ? (
                   <div className="row-buttons">
                     {person.role === "participant" ? (

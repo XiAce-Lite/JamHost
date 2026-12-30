@@ -31,7 +31,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {local && profile ? (
         <p className="dev-note">
-          開発用ログイン: {profile.email || profile.id}
+          開発用ログイン: {profile.displayName || profile.id}
           <a href="/.auth/logout?post_logout_redirect_uri=/login">別のユーザーに切り替える</a>
         </p>
       ) : null}
