@@ -104,6 +104,17 @@ export function defaultEventDate(): string {
 }
 
 export function safeReturnPath(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  if (!value) return "/";
+  let path = value;
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const url = new URL(path);
+      if (typeof window === "undefined" || url.origin !== window.location.origin) return "/";
+      path = `${url.pathname}${url.search}`;
+    } catch {
+      return "/";
+    }
+  }
+  if (!path.startsWith("/") || path.startsWith("//")) return "/";
+  return path;
 }

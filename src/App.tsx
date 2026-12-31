@@ -46,11 +46,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!auth.loading && !auth.principal) {
       const back = safeReturnPath(`${location.pathname}${location.search}`);
-      const local = isLocalDevHost();
-      const target = local
-        ? `/login?return=${encodeURIComponent(back)}`
-        : `/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(back)}`;
-      window.location.replace(target);
+      window.location.replace(`/login?return=${encodeURIComponent(back)}`);
     }
   }, [auth.loading, auth.principal, location.pathname, location.search]);
 

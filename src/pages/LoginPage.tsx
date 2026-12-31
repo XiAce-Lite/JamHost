@@ -35,7 +35,8 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const back = safeReturnPath(params.get("return"));
   const local = isLocalDevHost();
-  if (!auth.loading && auth.principal) return <Navigate to={back} replace />;
+  if (auth.loading) return <p className="center">読み込み中…</p>;
+  if (auth.principal) return <Navigate to={back} replace />;
 
   const loginHref = `/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(back)}`;
   return (
@@ -54,9 +55,21 @@ export function LoginPage() {
           <p className="hint">表示名はログイン後に変更できます。最初はメールアドレスの @ より前になります。</p>
         </>
       ) : (
-        <a className="btn btn-primary" href={loginHref}>
-          Microsoft アカウントでログイン
-        </a>
+        <>
+          <a className="btn btn-primary" href={loginHref}>
+            Microsoft アカウントでログイン
+          </a>
+          <p className="hint">
+            このサイトは Microsoft アカウントで入ります。Outlook / Hotmail / Xbox のアカウントでもログインできます。
+          </p>
+          <p className="hint">
+            アカウントを持っていない人は、先に{" "}
+            <a href="https://signup.live.com/" target="_blank" rel="noreferrer">
+              Microsoft アカウントを作成
+            </a>
+            してから、上のボタンでログインしてください。
+          </p>
+        </>
       )}
       <p className="hint">
         <Link to="/">ホームへ</Link>

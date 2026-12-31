@@ -27,7 +27,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (response.status === 401 || (response.redirected && response.url.includes("/.auth/login"))) {
     const back = `${window.location.pathname}${window.location.search}`;
-    window.location.assign(`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(back)}`);
+    window.location.assign(`/login?return=${encodeURIComponent(back)}`);
     throw new ApiError(401, "ログインが必要です", body);
   }
   if (!response.ok) {
